@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flecha Cazaleños - Arrow</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400..900&display=swap');
+        
+        body {
+            background-color: #121212;
+            color: #E0E0E0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            font-family: 'Orbitron', sans-serif;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        .game-container {
+            background-color: #1e1e1e;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 0 40px rgba(0, 255, 255, 0.3), 0 0 15px rgba(0, 0, 0, 0.5);
+            max-width: 95vw;
+        }
+
+        #gameCanvas {
+            border: 4px solid #FF4500; /* Orange-Red border for Leños theme */
+            background-color: #000000;
+            border-radius: 8px;
+            touch-action: none; /* Prevents default touch actions */
+            display: block;
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .control-button {
+            background-color: #FF4500; /* Orange-Red color */
+            color: #1e1e1e;
+            padding: 10px 15px;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px #b83200;
+            transition: all 0.1s;
+        }
+
+        .control-button:active {
+            box-shadow: 0 1px #b83200;
+            transform: translateY(3px);
+        }
+
+        /* Responsive controls for touch screens */
+        .touch-controls {
+            display: grid;
+            grid-template-areas: ". up ." "left center right" ". down .";
+            gap: 10px;
+            width: 200px;
+            margin-top: 20px;
+            max-width: 100%;
+        }
+
+        .touch-button {
+            background-color: #FF4500;
+            color: #121212;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-align: center;
+            box-shadow: 0 3px #b83200;
+            user-select: none;
+            cursor: pointer;
+            transition: all 0.1s;
+        }
+        .touch-button:active {
+            box-shadow: 0 1px #b83200;
+            transform: translateY(2px);
+        }
+        .touch-up { grid-area: up; }
+        .touch-left { grid-area: left; }
+        .touch-right { grid-area: right; }
+        .touch-down { grid-area: down; }
+        .touch-center { grid-area: center; visibility: hidden; }
+
+        @media (min-width: 600px) {
+            .touch-controls {
+                display: none; /* Hide touch controls on desktop */
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1 class="text-3xl font-bold mb-4 text-[#FF4500]">Flecha Cazaleños - Arrow</h1>
+
+    <div class="game-container">
+        <div id="scoreDisplay" class="text-center text-xl mb-4 font-mono">Puntuación: 0</div>
+        <canvas id="gameCanvas" width="400" height="400"></canvas>
+    </div>
+
+    <div class="controls">
+        <button id="startButton" class="control-button">Iniciar Juego</button>
+    </div>
+
+    <!-- Responsive Touch Controls -->
+    <div class="touch-controls">
+        <div class="touch-button touch-up" data-dir="up">↑</div>
+        <div class="touch-button touch-left" data-dir="left">←</div>
+        <div class="touch-center"></div>
+        <div class="touch-button touch-right" data-dir="right">→</div>
+        <div class="touch-button touch-down" data-dir="down">↓</div>
+    </div>
+
+    <script>
+        // Game Constants (Constantes del juego)
+        const CANVAS_SIZE = 400;
+        const CELL_SIZE = 20;
+        const GRID_SIZE = CANVAS_SIZE / CELL_SIZE;
+        const INITIAL_SPEED = 150; // Milliseconds per move
+        const API_KEY = ""; 
+
+        // Game State (Estado del juego)
+        let canvas, ctx;
+        let snake;
+        let food;
+        let dx, dy; // Direction x and y
+        let score;
+        let gameLoopInterval;
+        let gameRunning = false;
+        let waitingForStart = true;
+        let lastDirectionChange = 0; // Timestamp to limit input speed
+
+        // DOM Elements (Elementos DOM)
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const startButton = document.getElementById('startButton');
+
+        // --- Initialization and Setup (Inicialización y Configuración) ---
+
+        window.onload = function() {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+            
+            // Set canvas size
+            canvas.width = CANVAS_SIZE;
+            canvas.height = CANVAS_SIZE;
+
+            // Add event listeners (Agregar listeners de eventos)
+            document.addEventListener('keydown', changeDirection);
+            startButton.addEventListener('click', startGame);
+
+            // Add touch controls listeners
+            document.querySelectorAll('.touch-button').forEach(button => {
+                button.addEventListener('click', handleTouchControl);
+            });
+
+            // Start the game in waiting mode
+            drawInitialScreen();
+        };
+
+        function drawInitialScreen() {
+            // Background
+            ctx.fillStyle = '#1e1e1e';
+            ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+
+            // Text
+            ctx.fillStyle = '#FF4500';
+            ctx.font = '24px Orbitron';
+            ctx.textAlign = 'center';
+            ctx.fillText('Flecha Cazaleños', CANVAS_SIZE / 2, CANVAS_SIZE / 2 - 30);
+            
+            ctx.fillStyle = '#FFD700';
+            ctx.font = '16px Orbitron';
+            ctx.fillText('Presiona "Iniciar Juego" o una flecha', CANVAS_SIZE / 2, CANVAS_SIZE / 2 + 10);
+            ctx.fillText('para empezar.', CANVAS_SIZE / 2, CANVAS_SIZE / 2 + 40);
+        }
+
+        function initGame() {
+            snake = [
+                {x: 8, y: 10}, // Head (Cabeza)
+                {x: 7, y: 10},
+                {x: 6, y: 10}
+            ];
+            dx = 1; // Start moving right (Comienza moviéndose a la derecha)
+            dy = 0;
+            score = 0;
+            gameRunning = true;
+            waitingForStart = false;
+            placeFood();
+            scoreDisplay.textContent = `Puntuación: ${score}`;
+            clearInterval(gameLoopInterval);
+            gameLoopInterval = setInterval(gameLoop, INITIAL_SPEED);
+        }
+
+        function startGame() {
+            if (!gameRunning) {
+                initGame();
+            }
+        }
+
+        // --- Drawing Functions (Funciones de Dibujo) ---
+
+        /**
+         * Dibuja la punta de la flecha (la cabeza) con el efecto Bling Bling.
+         */
+        function drawHead(x, y, dx, dy) {
+            const centerX = x * CELL_SIZE + CELL_SIZE / 2;
+            const centerY = y * CELL_SIZE + CELL_SIZE / 2;
+            const size = CELL_SIZE * 0.45; // Size of the triangle point
+            
+            // 1. Determine rotation angle based on direction
+            let angle = 0;
+            if (dx === 1) angle = 0;             // Right
+            else if (dx === -1) angle = Math.PI; // Left
+            else if (dy === 1) angle = Math.PI / 2; // Down
+            else if (dy === -1) angle = -Math.PI / 2; // Up
+
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            ctx.rotate(angle);
+
+            // 2. Bling Bling Effect (Outer Glow)
+            ctx.shadowColor = '#00FFFF'; // Cyan Glow
+            ctx.shadowBlur = 15;
+            
+            // 3. Draw the Arrowhead (Triangle)
+            ctx.beginPath();
+            ctx.moveTo(size, 0); // Tip
+            ctx.lineTo(-size * 0.5, size * 0.7); // Bottom-right
+            ctx.lineTo(-size * 0.5, -size * 0.7); // Bottom-left
+            ctx.closePath();
+            
+            // 4. Inner Bling (Gradient Fill)
+            const gradient = ctx.createRadialGradient(size * 0.3, 0, 0, 0, 0, size);
+            gradient.addColorStop(0, '#FFD700'); // Gold center
+            gradient.addColorStop(0.5, 'rgba(255, 255, 255, 0.9)'); // White sparkle
+            gradient.addColorStop(1, 'rgba(0, 255, 255, 0.4)'); // Cyan edge
+
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            // 5. Stroke (Sharp Edge)
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            ctx.restore();
+            ctx.shadowBlur = 0; // Reset shadow
+        }
+
+        /**
+         * Dibuja un leño (log) para la comida.
+         */
+        function drawLog(x, y) {
+            const logX = x * CELL_SIZE + 4;
+            const logY = y * CELL_SIZE + 4;
+            const logW = CELL_SIZE - 8;
+            const logH = CELL_SIZE - 8;
+            const radius = 4; // Rounded corners
+
+            // 1. Log body (Marrón base)
+            ctx.fillStyle = '#8B4513'; // Saddle Brown
+            ctx.beginPath();
+            ctx.moveTo(logX + radius, logY);
+            ctx.lineTo(logX + logW - radius, logY);
+            ctx.arcTo(logX + logW, logY, logX + logW, logY + radius, radius);
+            ctx.lineTo(logX + logW, logY + logH - radius);
+            ctx.arcTo(logX + logW, logY + logH, logX + logW - radius, logY + logH, radius);
+            ctx.lineTo(logX + radius, logY + logH);
+            ctx.arcTo(logX, logY + logH, logX, logY + logH - radius, radius);
+            ctx.lineTo(logX, logY + radius);
+            ctx.arcTo(logX, logY, logX + radius, logY, radius);
+            ctx.closePath();
+            ctx.fill();
+            
+            // 2. Wood grain (Grano de madera) - Darker lines
+            ctx.strokeStyle = '#654321'; 
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(logX + 5, logY + logH / 3);
+            ctx.lineTo(logX + logW - 5, logY + logH / 3);
+            ctx.moveTo(logX + 5, logY + 2 * logH / 3);
+            ctx.lineTo(logX + logW - 5, logY + 2 * logH / 3);
+            ctx.stroke();
+        }
+
+        function drawSnake() {
+            // 1. Draw Body Segments (Thick lines connecting centers)
+            ctx.strokeStyle = '#8B4513'; // Body color (Blue-Green line)
+            ctx.lineWidth = CELL_SIZE * 0.35; // Thickness of the "line" (rod)
+            ctx.lineCap = 'round';
+
+            for (let i = 1; i < snake.length; i++) {
+                const prevSegment = snake[i - 1];
+                const currentSegment = snake[i];
+                
+                // Coordinates for centers
+                const x1 = prevSegment.x * CELL_SIZE + CELL_SIZE / 2;
+                const y1 = prevSegment.y * CELL_SIZE + CELL_SIZE / 2;
+                const x2 = currentSegment.x * CELL_SIZE + CELL_SIZE / 2;
+                const y2 = currentSegment.y * CELL_SIZE + CELL_SIZE / 2;
+
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+            }
+
+            // 2. Draw Head (Triangle Arrow)
+            drawHead(snake[0].x, snake[0].y, dx, dy);
+        }
+
+        function drawFood() {
+            // Draw Log, giving it a subtle glow to make it visible
+            ctx.shadowColor = '#FFD700'; 
+            ctx.shadowBlur = 5;
+            drawLog(food.x, food.y); 
+            ctx.shadowBlur = 0; // Reset shadow
+        }
+
+        function clearCanvas() {
+            ctx.fillStyle = '#123456';
+            ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+        }
+
+        // --- Game Logic (Lógica del Juego) ---
+
+        function placeFood() {
+            // Place food randomly, ensuring it doesn't land on the snake
+            let newFood;
+            do {
+                newFood = {
+                    x: Math.floor(Math.random() * GRID_SIZE),
+                    y: Math.floor(Math.random() * GRID_SIZE)
+                };
+            } while (snake.some(segment => segment.x === newFood.x && segment.y === newFood.y));
+            food = newFood;
+        }
+
+        function advanceSnake() {
+            // Create the new head position
+            const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+
+            // Add the new head to the beginning of the snake array
+            snake.unshift(head);
+
+            // Check if food was eaten
+            const foodEaten = snake[0].x === food.x && snake[0].y === food.y;
+
+            if (foodEaten) {
+                score++;
+                scoreDisplay.textContent = `Puntuación: ${score}`;
+                placeFood(); // Generate new food
+                
+                // Increase speed slightly (up to a limit)
+                const newSpeed = INITIAL_SPEED - (score * 5);
+                if (newSpeed > 50) {
+                    clearInterval(gameLoopInterval);
+                    gameLoopInterval = setInterval(gameLoop, newSpeed);
+                }
+
+            } else {
+                // Remove the last segment if no food was eaten
+                snake.pop();
+            }
+        }
+
+        function checkCollision() {
+            const head = snake[0];
+
+            // 1. Collision with walls (Colisión con paredes)
+            const hitWall = head.x < 0 || head.x >= GRID_SIZE || head.y < 0 || head.y >= GRID_SIZE;
+
+            // 2. Collision with itself (Colisión consigo misma)
+            // Check if the head's coordinates match any body segment (skip the first element which is the head)
+            const hitSelf = snake.slice(1).some(segment => segment.x === head.x && segment.y === head.y);
+
+            return hitWall || hitSelf;
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+
+            clearCanvas();
+            advanceSnake();
+
+            if (checkCollision()) {
+                gameOver();
+                return;
+            }
+
+            drawFood();
+            drawSnake();
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            clearInterval(gameLoopInterval);
+
+            // Draw Game Over screen (Dibujar pantalla de Game Over)
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+            ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+
+            ctx.fillStyle = '#FF4500'; // Orange-Red for alert
+            ctx.font = '36px Orbitron';
+            ctx.textAlign = 'center';
+            ctx.fillText('¡FIN DEL JUEGO!', CANVAS_SIZE / 2, CANVAS_SIZE / 2 - 30);
+            
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '20px Orbitron';
+            ctx.fillText(`Puntuación Final: ${score}`, CANVAS_SIZE / 2, CANVAS_SIZE / 2 + 10);
+            
+            // Update button text
+            startButton.textContent = 'Jugar de Nuevo';
+        }
+
+        // --- Input Handling (Manejo de Entrada) ---
+
+        function changeDirection(event) {
+            const now = Date.now();
+            // Prevents direction changes too fast, which can lead to instant collision
+            if (now - lastDirectionChange < 50 && gameRunning) { 
+                return;
+            }
+
+            const keyPressed = event.key;
+            const movingUp = dy === -1;
+            const movingDown = dy === 1;
+            const movingLeft = dx === -1;
+            const movingRight = dx === 1;
+
+            let newDx = dx;
+            let newDy = dy;
+
+            // Key mapping in Spanish context (Teclas de flecha)
+            if ((keyPressed === 'ArrowLeft' || keyPressed === 'a') && !movingRight) {
+                newDx = -1; newDy = 0;
+            } else if ((keyPressed === 'ArrowUp' || keyPressed === 'w') && !movingDown) {
+                newDx = 0; newDy = -1;
+            } else if ((keyPressed === 'ArrowRight' || keyPressed === 'd') && !movingLeft) {
+                newDx = 1; newDy = 0;
+            } else if ((keyPressed === 'ArrowDown' || keyPressed === 's') && !movingUp) {
+                newDx = 0; newDy = 1;
+            }
+
+            // Only update if direction changed (evita giros de 180 grados)
+            if (newDx !== dx || newDy !== dy) {
+                dx = newDx;
+                dy = newDy;
+                lastDirectionChange = now;
+                // If waiting for start, start the game on first movement
+                if (waitingForStart) {
+                    startGame();
+                }
+            }
+        }
+        
+        function handleTouchControl(event) {
+            event.preventDefault(); // Prevent scrolling on touch
+            const direction = event.currentTarget.dataset.dir;
+            const now = Date.now();
+            
+            if (now - lastDirectionChange < 50 && gameRunning) { 
+                return;
+            }
+
+            const movingUp = dy === -1;
+            const movingDown = dy === 1;
+            const movingLeft = dx === -1;
+            const movingRight = dx === 1;
+
+            let newDx = dx;
+            let newDy = dy;
+
+            if (direction === 'left' && !movingRight) {
+                newDx = -1; newDy = 0;
+            } else if (direction === 'up' && !movingDown) {
+                newDx = 0; newDy = -1;
+            } else if (direction === 'right' && !movingLeft) {
+                newDx = 1; newDy = 0;
+            } else if (direction === 'down' && !movingUp) {
+                newDx = 0; newDy = 1;
+            }
+
+            if (newDx !== dx || newDy !== dy) {
+                dx = newDx;
+                dy = newDy;
+                lastDirectionChange = now;
+                if (waitingForStart) {
+                    startGame();
+                }
+            }
+        }
+
+    </script>
+</body>
+</html>
