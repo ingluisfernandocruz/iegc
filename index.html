@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Flecha Cazaleños - Arrow</title>
+    <title>ArrowSnake</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400..900&display=swap');
@@ -104,7 +104,7 @@
 </head>
 <body>
 
-    <h1 class="text-3xl font-bold mb-4 text-[#FF4500]">Flecha Cazaleños - Arrow</h1>
+    <h1 class="text-3xl font-bold mb-4 text-[#FF4500]">ArrowSnake</h1>
 
     <div class="game-container">
         <div id="scoreDisplay" class="text-center text-xl mb-4 font-mono">Puntuación: 0</div>
@@ -179,7 +179,7 @@
             ctx.fillStyle = '#FF4500';
             ctx.font = '24px Orbitron';
             ctx.textAlign = 'center';
-            ctx.fillText('Flecha Cazaleños', CANVAS_SIZE / 2, CANVAS_SIZE / 2 - 30);
+            ctx.fillText('ArrowSnake', CANVAS_SIZE / 2, CANVAS_SIZE / 2 - 30);
             
             ctx.fillStyle = '#FFD700';
             ctx.font = '16px Orbitron';
@@ -261,29 +261,17 @@
         }
 
         /**
-         * Dibuja un leño (log) para la comida.
+         * Dibuja un leño (log) para la comida como un rectángulo simple.
          */
         function drawLog(x, y) {
-            const logX = x * CELL_SIZE + 4;
-            const logY = y * CELL_SIZE + 4;
-            const logW = CELL_SIZE - 8;
-            const logH = CELL_SIZE - 8;
-            const radius = 4; // Rounded corners
+            const logX = x * CELL_SIZE + 3;
+            const logY = y * CELL_SIZE + 3;
+            const logW = CELL_SIZE - 6;
+            const logH = CELL_SIZE - 6;
 
-            // 1. Log body (Marrón base)
+            // 1. Log body (Marrón base - Rectangular)
             ctx.fillStyle = '#8B4513'; // Saddle Brown
-            ctx.beginPath();
-            ctx.moveTo(logX + radius, logY);
-            ctx.lineTo(logX + logW - radius, logY);
-            ctx.arcTo(logX + logW, logY, logX + logW, logY + radius, radius);
-            ctx.lineTo(logX + logW, logY + logH - radius);
-            ctx.arcTo(logX + logW, logY + logH, logX + logW - radius, logY + logH, radius);
-            ctx.lineTo(logX + radius, logY + logH);
-            ctx.arcTo(logX, logY + logH, logX, logY + logH - radius, radius);
-            ctx.lineTo(logX, logY + radius);
-            ctx.arcTo(logX, logY, logX + radius, logY, radius);
-            ctx.closePath();
-            ctx.fill();
+            ctx.fillRect(logX, logY, logW, logH);
             
             // 2. Wood grain (Grano de madera) - Darker lines
             ctx.strokeStyle = '#654321'; 
@@ -298,7 +286,7 @@
 
         function drawSnake() {
             // 1. Draw Body Segments (Thick lines connecting centers)
-            ctx.strokeStyle = '#8B4513'; // Body color (Blue-Green line)
+            ctx.strokeStyle = '#8B4513'; // Body color 
             ctx.lineWidth = CELL_SIZE * 0.35; // Thickness of the "line" (rod)
             ctx.lineCap = 'round';
 
@@ -331,7 +319,7 @@
         }
 
         function clearCanvas() {
-            ctx.fillStyle = '#123456';
+            ctx.fillStyle = '#000000';
             ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
         }
 
